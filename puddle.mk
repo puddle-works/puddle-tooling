@@ -15,8 +15,18 @@
 
 TOOLING_REF ?= v0.2.3
 TOOLING_URL ?= https://raw.githubusercontent.com/puddle-works/puddle-tooling/$(TOOLING_REF)
-DENO ?= $(shell swamp doctor extensions --json 2>/dev/null | jq -r '.denoPath')
 PUBLISH_TESTS ?= $(MAKE) test
+
+# The Deno that runs checks and tests: DENO when given, else the one swamp
+# reports, else swamp's own copy, else deno on PATH. Worked out once. When none
+# is found, only a target that runs Deno stops, and it says why.
+ifeq ($(origin DENO),undefined)
+swamp_deno := $(shell swamp doctor extensions --json 2>/dev/null | jq -r '.denoPath // empty' 2>/dev/null)
+DENO := $(firstword $(swamp_deno) $(wildcard $(or $(SWAMP_HOME),$(HOME)/.swamp)/deno/deno) $(shell command -v deno 2>/dev/null))
+endif
+ifeq ($(strip $(DENO)),)
+DENO = $(error No Deno found. `swamp doctor extensions --json` gave no denoPath (run it to see why, for example a missing `swamp auth login`), there is no ~/.swamp/deno/deno and no deno on PATH. Pass DENO=/path/to/deno)
+endif
 
 ifdef PUDDLE_TOOLING_DIR
 tooling_src = $(PUDDLE_TOOLING_DIR)

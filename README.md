@@ -34,6 +34,15 @@ make publish VISIBILITY=private DRY_RUN=1   # stop after the dry run
 make publish VISIBILITY=private             # push
 ```
 
+`$(DENO)` is the Deno that runs the checks and tests. Pass `DENO=/path/to/deno`
+to choose one. Otherwise `puddle.mk` uses the `denoPath` from
+`swamp doctor extensions --json`, then swamp's own copy at
+`~/.swamp/deno/deno` (or `$SWAMP_HOME/deno/deno`), then `deno` on PATH. If it
+finds none, a target that needs Deno stops and says so. Other targets still run.
+Before v0.2.4 a failed doctor call (for example when you were not signed in)
+left `DENO` empty, and `make test` failed with
+`test: --allow-read: unexpected operator`.
+
 `VISIBILITY` must equal `visibility:` in the repo's `manifest.yaml`; a manifest
 with no `visibility:` line is public. It is not
 passed to swamp, because a `--visibility` flag changes the content hash and the
