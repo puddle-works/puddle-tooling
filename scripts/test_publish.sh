@@ -276,6 +276,8 @@ git -C "$tmp/tooling-remote" init -q
 git -C "$tmp/tooling-remote" add -A
 git -C "$tmp/tooling-remote" -c user.name=t -c user.email=t@example.com commit -q -m tooling
 git -C "$tmp/tooling-remote" tag v9.9.9
+# GitHub serves any commit by SHA; a local repo needs this to do the same.
+git -C "$tmp/tooling-remote" config uploadpack.allowAnySHA1InWant true
 commit=$(git -C "$tmp/tooling-remote" rev-parse HEAD)
 # fetched <make args...>: make publish in $tmp/repo with no PUDDLE_TOOLING_DIR.
 fetched() {
@@ -306,6 +308,16 @@ elif ! grep -q "has local changes; nothing was run" "$tmp/out" || [ -f "$tmp/tes
   echo "FAIL: publish with changed cached tooling did not stop first"; cat "$tmp/out"; fail=1
 else
   echo "ok  publish refuses a cached tooling checkout with local changes"
+fi
+rm -rf "$tmp/cache"
+
+# TOOLING_REF may be the commit itself, before a release is tagged.
+if ! fetched TOOLING_COMMIT="$commit" TOOLING_REF="$commit"; then
+  echo "FAIL: publish could not fetch the tooling by commit"; cat "$tmp/out"; fail=1
+elif ! grep -q "dry run only" "$tmp/out" || [ -f "$tmp/curl-calls" ]; then
+  echo "FAIL: publish by commit did not run the fetched tooling"; cat "$tmp/out"; fail=1
+else
+  echo "ok  publish fetches the tooling by commit SHA too"
 fi
 rm -rf "$tmp/cache"
 

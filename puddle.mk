@@ -1,7 +1,8 @@
 # Shared make targets for puddle repos. Copy this file into the repo and put
 # `include puddle.mk` in the Makefile. The targets run the checks and the
 # publish script from a git checkout of the tagged puddle-tooling release named
-# by TOOLING_REF, so every repo runs the same code. Nothing downloaded is piped
+# by TOOLING_REF (a tag, or a commit SHA before a release is tagged), so every
+# repo runs the same code. Nothing downloaded is piped
 # into a shell (ADR 0001): the tag is fetched once into TOOLING_CACHE and must
 # point at TOOLING_COMMIT, or the target stops before running anything.
 #
@@ -37,7 +38,7 @@ ifndef PUDDLE_TOOLING_DIR
 	@set -eu; dir="$(tooling_src)"; \
 	if [ ! -d "$$dir/.git" ]; then \
 	  rm -rf "$$dir.tmp"; mkdir -p "$$dir.tmp"; git -C "$$dir.tmp" init -q; \
-	  git -C "$$dir.tmp" fetch -q --depth 1 "$(TOOLING_REPO)" "refs/tags/$(TOOLING_REF)"; \
+	  git -C "$$dir.tmp" fetch -q --depth 1 "$(TOOLING_REPO)" "$(TOOLING_REF)"; \
 	  git -C "$$dir.tmp" -c advice.detachedHead=false checkout -q FETCH_HEAD; \
 	  mv "$$dir.tmp" "$$dir"; \
 	fi; \
