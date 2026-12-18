@@ -41,4 +41,10 @@ from the template.
   unknown code.
 - A tag passed as `tooling-ref` to the workflows is still trusted as named; a
   commit SHA pins it exactly.
+- The `tooling-ref` default and `puddle.mk`'s `TOOLING_REF` can't name the
+  commit they are in, so they name an earlier commit whose scripts match. Left
+  at v0.2.3, the publish workflow ran `scripts/install_swamp.sh`, which that
+  release doesn't have. `scripts/test_tooling_refs.sh` fails on any default
+  that lacks a file its workflow or `puddle.mk` runs; a change to a script means
+  moving the defaults in a later commit.
 - The installer supports Linux x86_64 only, which is what CI runs on.

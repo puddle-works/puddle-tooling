@@ -57,11 +57,11 @@ The same checks run in CI by calling the reusable workflows:
 ```yaml
 jobs:
   contracts:
-    uses: puddle-works/puddle-tooling/.github/workflows/contracts-check.yml@v0.2.3
+    uses: puddle-works/puddle-tooling/.github/workflows/contracts-check.yml@ab7656544f26b568e00b2e505c1f009d569596bd
   guardrails:
-    uses: puddle-works/puddle-tooling/.github/workflows/guardrails-check.yml@v0.2.3
+    uses: puddle-works/puddle-tooling/.github/workflows/guardrails-check.yml@ab7656544f26b568e00b2e505c1f009d569596bd
   publish:
-    uses: puddle-works/puddle-tooling/.github/workflows/publish.yml@v0.2.3
+    uses: puddle-works/puddle-tooling/.github/workflows/publish.yml@ab7656544f26b568e00b2e505c1f009d569596bd
     with:
       visibility: private
       dry-run: true       # false pushes
@@ -86,6 +86,12 @@ publish workflow installs swamp from the release named by its `swamp-version`
 input and stops unless the binary matches `swamp-sha256`, taken from that
 release's `checksums.txt`; the defaults are a release checked when the workflow
 was last changed. Only the Publish step gets the secrets.
+
+A workflow can't name the commit it is in, so the `tooling-ref` default and
+`puddle.mk`'s `TOOLING_REF` name an earlier commit with the same scripts, and a
+caller who leaves them out still gets every script the workflow runs.
+`scripts/test_tooling_refs.sh` checks this, and fails if a default names a
+commit or release that lacks one of those files.
 
 Pin the workflow `@vX.Y.Z` (or a commit SHA) and, when you move to a newer release, change
 `TOOLING_REF` and `TOOLING_COMMIT` in `puddle.mk` (or the `tooling-ref` input) with it. The two
@@ -130,6 +136,7 @@ deno fmt --check contracts guardrails fingerprint
 deno test --allow-read --allow-write contracts guardrails fingerprint
 sh scripts/test_publish.sh
 sh scripts/test_install_swamp.sh
+sh scripts/test_tooling_refs.sh
 ```
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
