@@ -13,7 +13,8 @@ copying the code.
 | `fingerprint/fingerprint.ts` | Hashes the inputs a `prepare` method saw and checks them again in `run`, so a gap between the two (a manual approval, say) cannot build output from stale input. |
 | `guardrails/check.ts` | Fails when a workflow lacks the `maxReruns` (3 to 10) and `maxWallClock` (up to 24h) tags. |
 | `scripts/publish.sh` | Tests, type-checks, quality-gates and dry-runs the extension, then pushes it. The quality gate needs no gate failure and every factor the CLI can score earned. Never uses `--yes`. |
-| `puddle.mk` | Make targets that run the above from the tagged release. |
+| `scripts/install_swamp.sh` | Installs one pinned swamp release binary after checking its SHA-256. The publish workflow uses it instead of swamp's install script. |
+| `puddle.mk` | Make targets that run the above from a git checkout of the tagged release, checked against a pinned commit. |
 | `.github/workflows/` | Reusable `contracts-check`, `guardrails-check` and `publish` workflows. |
 
 ## Use it from a puddle repo
@@ -76,8 +77,18 @@ for the collective with
 `swamp auth token create --collective <collective> --scopes extensions:push`.
 It prints both values once; store each as a repository secret.
 
-Pin the workflow `@vX.Y.Z` and, when you move to a newer release, change
-`TOOLING_REF` in `puddle.mk` (or the `tooling-ref` input) with it. The two
+Nothing downloaded is ever piped into a shell ([ADR 0001](docs/adr/0001-no-piped-remote-scripts.md)).
+`make` fetches the `TOOLING_REF` tag with git into `TOOLING_CACHE` (default
+`~/.cache/puddle-tooling`) and runs nothing unless the tag is `TOOLING_COMMIT`,
+the commit `puddle.mk` pins, with no local changes. The reusable workflows check
+out this repo at `tooling-ref` and run the scripts from that checkout. The
+publish workflow installs swamp from the release named by its `swamp-version`
+input and stops unless the binary matches `swamp-sha256`, taken from that
+release's `checksums.txt`; the defaults are a release checked when the workflow
+was last changed. Only the Publish step gets the secrets.
+
+Pin the workflow `@vX.Y.Z` (or a commit SHA) and, when you move to a newer release, change
+`TOOLING_REF` and `TOOLING_COMMIT` in `puddle.mk` (or the `tooling-ref` input) with it. The two
 defaults are the release they ship in.
 
 ## Contracts
@@ -118,6 +129,7 @@ assertFresh(stored, await fingerprint(note, settings.outputFolder), "The daily n
 deno fmt --check contracts guardrails fingerprint
 deno test --allow-read --allow-write contracts guardrails fingerprint
 sh scripts/test_publish.sh
+sh scripts/test_install_swamp.sh
 ```
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md

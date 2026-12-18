@@ -4,6 +4,11 @@
 # swamp needs the SWAMP_API_KEY and SWAMP_SIGNIN_TOKEN secrets even for a dry
 # run (both come from `swamp auth token create`); a real push also
 # needs dry-run: false and a key with the extensions:push scope.
+#
+# Nothing downloaded is piped into a shell (ADR 0001). The publish script runs
+# from a checkout of this repo at tooling-ref, and swamp is a pinned release
+# binary whose SHA-256 is checked before it runs. The secrets reach only the
+# Publish step.
 name: publish
 
 on:
@@ -22,7 +27,7 @@ on:
         type: string
         default: make test
       tooling-ref:
-        description: puddle-tooling tag or branch whose script to run
+        description: puddle-tooling tag or commit whose script to run; a commit SHA pins it exactly
         type: string
         default: v0.2.3
       accepted-warnings:
@@ -33,6 +38,14 @@ on:
         description: Deno version (match swamp's bundled Deno)
         type: string
         default: 2.9.7
+      swamp-version:
+        description: swamp release tag to install, from github.com/swamp-club/swamp/releases
+        type: string
+        default: v20261218.014708.0-sha.c66f0828
+      swamp-sha256:
+        description: SHA-256 of that release's swamp-linux-x86_64, from its checksums.txt
+        type: string
+        default: 23baae4fdc31b4900f981eb5d8cf71d1549c4daad43385df948cd21a6d0369d8
     secrets:
       SWAMP_API_KEY:
         description: swamp-club API key (scope extensions:push to push)
@@ -50,6 +63,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: puddle-works/puddle-tooling
+          ref: ${{ inputs.tooling-ref }}
+          path: tooling
           persist-credentials: false
 
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
@@ -57,22 +78,20 @@ jobs:
           deno-version: ${{ inputs.deno-version }}
 
       - name: Install swamp
-        run: |
-          mkdir -p "$HOME/.local/bin"
-          export PATH="$HOME/.local/bin:$PATH"
-          curl -fsSL https://swamp-club.com/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          swamp version
+        env:
+          SWAMP_VERSION: ${{ inputs.swamp-version }}
+          SWAMP_SHA256: ${{ inputs.swamp-sha256 }}
+        run: sh tooling/scripts/install_swamp.sh "$HOME/.local/bin"
 
       - name: Publish
+        working-directory: repo
         env:
           SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
           SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
           VISIBILITY: ${{ inputs.visibility }}
           DRY_RUN: ${{ inputs.dry-run && '1' || '' }}
           PUBLISH_TESTS: ${{ inputs.tests }}
-          TOOLING_REF: ${{ inputs.tooling-ref }}
           ACCEPTED_WARNINGS: ${{ inputs.accepted-warnings }}
         run: |
           export DENO="$(command -v deno)"
-          curl -fsSL "https://raw.githubusercontent.com/puddle-works/puddle-tooling/${TOOLING_REF}/scripts/publish.sh" | sh
+          sh ../tooling/scripts/publish.sh

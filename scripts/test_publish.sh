@@ -259,23 +259,65 @@ else
 fi
 repo=$tmp/repo
 
-# Without PUDDLE_TOOLING_DIR the script is fetched with curl and piped to sh.
-# The settings (DENO and PUBLISH_TESTS come from puddle.mk's defaults, which make
-# does not export) must reach sh, not curl. A stub curl serves the local script.
+# Without PUDDLE_TOOLING_DIR, puddle.mk fetches TOOLING_REF with git into
+# TOOLING_CACHE and runs the script from there, never through curl and sh. A
+# local repo stands in for puddle-tooling, and a curl stub records any call.
+# The settings (DENO and PUBLISH_TESTS come from puddle.mk's defaults, which
+# make does not export) must reach the script.
 cat > "$tmp/stubs/curl" <<STUB
 #!/bin/sh
-cat "$root/scripts/publish.sh"
+echo "\$*" >> "$tmp/curl-calls"
+exit 1
 STUB
 chmod +x "$tmp/stubs/curl"
-rm -f "$tmp/swamp-calls" "$tmp/tests-ran"
-if ! env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u VISIBILITY -u DRY_RUN -u PUDDLE_TOOLING_DIR PATH="$tmp/stubs:$PATH" \
-    $make -s -C "$tmp/repo" publish VISIBILITY=public DRY_RUN=1 >"$tmp/out" 2>&1; then
-  echo "FAIL: a publish using the fetched script failed"; cat "$tmp/out"; fail=1
+mkdir -p "$tmp/tooling-remote/scripts"
+cp "$root/scripts/publish.sh" "$tmp/tooling-remote/scripts/"
+git -C "$tmp/tooling-remote" init -q
+git -C "$tmp/tooling-remote" add -A
+git -C "$tmp/tooling-remote" -c user.name=t -c user.email=t@example.com commit -q -m tooling
+git -C "$tmp/tooling-remote" tag v9.9.9
+commit=$(git -C "$tmp/tooling-remote" rev-parse HEAD)
+# fetched <make args...>: make publish in $tmp/repo with no PUDDLE_TOOLING_DIR.
+fetched() {
+  rm -f "$tmp/swamp-calls" "$tmp/tests-ran" "$tmp/curl-calls"
+  env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u VISIBILITY -u DRY_RUN -u PUDDLE_TOOLING_DIR PATH="$tmp/stubs:$PATH" \
+    $make -s -C "$tmp/repo" publish VISIBILITY=public DRY_RUN=1 \
+    TOOLING_REPO="$tmp/tooling-remote" TOOLING_REF=v9.9.9 TOOLING_CACHE="$tmp/cache" "$@" >"$tmp/out" 2>&1
+}
+if ! fetched TOOLING_COMMIT="$commit"; then
+  echo "FAIL: a publish using the fetched tooling failed"; cat "$tmp/out"; fail=1
 elif ! grep -q "dry run only" "$tmp/out"; then
-  echo "FAIL: a publish using the fetched script did not stop at the dry run"; cat "$tmp/out"; fail=1
+  echo "FAIL: a publish using the fetched tooling did not stop at the dry run"; cat "$tmp/out"; fail=1
 elif [ ! -f "$tmp/tests-ran" ]; then
-  echo "FAIL: a publish using the fetched script did not run make test"; fail=1
+  echo "FAIL: a publish using the fetched tooling did not run make test"; fail=1
+elif [ -f "$tmp/curl-calls" ]; then
+  echo "FAIL: a publish using the fetched tooling called curl"; cat "$tmp/curl-calls"; fail=1
+elif [ "$(git -C "$tmp/cache/$commit" rev-parse HEAD)" != "$commit" ]; then
+  echo "FAIL: the cached tooling is not the pinned commit"; fail=1
 else
-  echo "ok  publish passes its settings to the fetched script"
+  echo "ok  publish runs the pinned tooling from a git checkout, with its settings"
+fi
+
+# A second run uses the cache; a changed script in it stops the run.
+echo "# changed" >> "$tmp/cache/$commit/scripts/publish.sh"
+if fetched TOOLING_COMMIT="$commit"; then
+  echo "FAIL: publish ran a cached tooling checkout with local changes"; fail=1
+elif ! grep -q "has local changes; nothing was run" "$tmp/out" || [ -f "$tmp/tests-ran" ]; then
+  echo "FAIL: publish with changed cached tooling did not stop first"; cat "$tmp/out"; fail=1
+else
+  echo "ok  publish refuses a cached tooling checkout with local changes"
+fi
+rm -rf "$tmp/cache"
+
+# A tag that does not point at TOOLING_COMMIT runs nothing.
+other=0123456789abcdef0123456789abcdef01234567
+if fetched TOOLING_COMMIT=$other; then
+  echo "FAIL: publish ran tooling whose tag is not the pinned commit"; fail=1
+elif ! grep -q "not TOOLING_COMMIT $other; nothing was run" "$tmp/out" || [ -f "$tmp/tests-ran" ] || [ -f "$tmp/swamp-calls" ]; then
+  echo "FAIL: publish with a moved tag did not stop before running anything"; cat "$tmp/out"; fail=1
+elif [ -e "$tmp/cache/$other" ]; then
+  echo "FAIL: publish kept tooling that is not the pinned commit"; fail=1
+else
+  echo "ok  publish refuses a tag that is not the pinned commit"
 fi
 exit "$fail"

@@ -28,3 +28,6 @@ jobs:
 
       - name: Test publish
         run: sh scripts/test_publish.sh
+
+      - name: Test the swamp installer
+        run: sh scripts/test_install_swamp.sh
