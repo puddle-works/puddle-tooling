@@ -18,7 +18,8 @@ score of 14 of 16 (decision Y107b). The gate could not publish it.
 Add `ACCEPTED_FACTORS`, a space-separated list of factor ids a repo accepts as
 unearned, passed like `ACCEPTED_WARNINGS`: from the repo's Makefile through
 `puddle.mk`, or the `accepted-factors` input of the publish workflow. The gate
-excuses only the points the named factors lack. It is empty by default.
+excuses only the points the named factors lack, and any other missing or
+partial factor still blocks. It is empty by default.
 
 ## Consequences
 

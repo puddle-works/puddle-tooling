@@ -58,10 +58,13 @@ fi
 # verify; the points they lack are not required. Every other factor still is.
 factors=$(jq -nc --arg a "${ACCEPTED_FACTORS:-}" \
   '$a | split(" ") | map(select(length > 0))')
-if ! jq -e --argjson accept "$factors" '.earnedPoints + ([.factors[]
+if ! jq -e --argjson accept "$factors" '([.factors[]
+    | select((.status == "missing" or .status == "partial")
+      and ((.id as $i | $accept | index($i)) == null))] | length == 0)
+    and .earnedPoints + ([.factors[]
     | select((.status == "missing" or .status == "partial")
       and ((.id as $i | $accept | index($i)) != null))
-    | .maxPoints - .earnedPoints] | add // 0) >= .maxClientEarnablePoints' \
+    | .maxPoints - .earnedPoints] | add // 0) == .maxClientEarnablePoints' \
     "$out" >/dev/null; then
   jq -r --argjson accept "$factors" '.factors[] | select(.status == "missing" or .status == "partial") | select((.id as $i | $accept | index($i)) == null) | "  - \(.id): \(.label) (\(.earnedPoints)/\(.maxPoints))"' "$out" >&2
   die "quality: $(jq -r '"\(.earnedPoints)/\(.maxClientEarnablePoints)"' "$out") client points earned; earn the factors listed above. Nothing was pushed"

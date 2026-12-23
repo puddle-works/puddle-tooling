@@ -36,6 +36,8 @@ case "\$1 \$2" in
       echo '{"percentage":87,"earnedPoints":14,"maxClientEarnablePoints":16,"gateFailures":[],"factors":[{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"missing"}]}'
     elif [ -f "$tmp/unverified-and-readme" ]; then
       echo '{"percentage":75,"earnedPoints":12,"maxClientEarnablePoints":16,"gateFailures":[],"factors":[{"id":"has-readme","label":"Has README or module doc","earnedPoints":0,"maxPoints":2,"status":"missing"},{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"missing"}]}'
+    elif [ -f "$tmp/uncounted-accepted" ]; then
+      echo '{"percentage":75,"earnedPoints":12,"maxClientEarnablePoints":14,"gateFailures":[],"factors":[{"id":"has-readme","label":"Has README or module doc","earnedPoints":0,"maxPoints":2,"status":"missing"},{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"missing"}]}'
     elif [ -f "$tmp/missing-factor" ]; then
       echo '{"percentage":75,"earnedPoints":12,"maxClientEarnablePoints":14,"gateFailures":[],"factors":[{"id":"has-readme","label":"Has README or module doc","earnedPoints":0,"maxPoints":2,"status":"missing"},{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"provisional"}]}'
     else
@@ -156,6 +158,17 @@ else
   echo "ok  accepting one factor does not excuse another"
 fi
 rm "$tmp/unverified-and-readme"
+# An accepted factor whose points are not counted in maxClientEarnablePoints
+# must not stand in for a different missing factor.
+touch "$tmp/uncounted-accepted"
+if run VISIBILITY=public DRY_RUN=1 ACCEPTED_FACTORS="repository-verified"; then
+  echo "FAIL: an uncounted accepted factor covered for another missing factor"; fail=1
+elif ! grep -q "has-readme" "$tmp/out"; then
+  echo "FAIL: publish did not name the unaccepted factor"; cat "$tmp/out"; fail=1
+else
+  echo "ok  an accepted factor's points never cover another factor"
+fi
+rm "$tmp/uncounted-accepted"
 
 touch "$tmp/warn"
 if run VISIBILITY=public; then
