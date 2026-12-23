@@ -32,7 +32,11 @@ case "\$1 \$2" in
   "doctor extensions") echo '{"denoPath":"true"}' ;;
   "extension fmt") ;;
   "extension quality")
-    if [ -f "$tmp/missing-factor" ]; then
+    if [ -f "$tmp/unverified-repo" ]; then
+      echo '{"percentage":87,"earnedPoints":14,"maxClientEarnablePoints":16,"gateFailures":[],"factors":[{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"missing"}]}'
+    elif [ -f "$tmp/unverified-and-readme" ]; then
+      echo '{"percentage":75,"earnedPoints":12,"maxClientEarnablePoints":16,"gateFailures":[],"factors":[{"id":"has-readme","label":"Has README or module doc","earnedPoints":0,"maxPoints":2,"status":"missing"},{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"missing"}]}'
+    elif [ -f "$tmp/missing-factor" ]; then
       echo '{"percentage":75,"earnedPoints":12,"maxClientEarnablePoints":14,"gateFailures":[],"factors":[{"id":"has-readme","label":"Has README or module doc","earnedPoints":0,"maxPoints":2,"status":"missing"},{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"provisional"}]}'
     else
       echo '{"percentage":87,"earnedPoints":14,"maxClientEarnablePoints":14,"gateFailures":[],"factors":[{"id":"repository-verified","label":"Verified public repository","earnedPoints":0,"maxPoints":2,"status":"provisional"}]}'
@@ -128,6 +132,30 @@ else
   echo "ok  publish stops when a client quality factor is missing, and names it"
 fi
 rm "$tmp/missing-factor"
+
+# A repo may accept named quality factors as unearned (ACCEPTED_FACTORS), such
+# as repository-verified for a repository on a host the registry cannot verify.
+touch "$tmp/unverified-repo"
+if run VISIBILITY=public DRY_RUN=1; then
+  echo "FAIL: publish passed an unverified repository nobody accepted"; fail=1
+else
+  echo "ok  publish still stops on an unaccepted missing factor"
+fi
+if ! run VISIBILITY=public DRY_RUN=1 ACCEPTED_FACTORS="repository-verified"; then
+  echo "FAIL: publish stopped on a factor the repo accepted"; cat "$tmp/out"; fail=1
+else
+  echo "ok  publish passes a missing factor the repo accepted"
+fi
+rm "$tmp/unverified-repo"
+touch "$tmp/unverified-and-readme"
+if run VISIBILITY=public DRY_RUN=1 ACCEPTED_FACTORS="repository-verified"; then
+  echo "FAIL: an accepted factor hid a second, unaccepted factor"; fail=1
+elif ! grep -q "has-readme" "$tmp/out" || grep -q "  - repository-verified" "$tmp/out"; then
+  echo "FAIL: publish did not list only the unaccepted factor"; cat "$tmp/out"; fail=1
+else
+  echo "ok  accepting one factor does not excuse another"
+fi
+rm "$tmp/unverified-and-readme"
 
 touch "$tmp/warn"
 if run VISIBILITY=public; then

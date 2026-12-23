@@ -52,6 +52,13 @@ still blocks, and an accepted one is not listed. In CI, set the `accepted-warnin
 input of the publish workflow to the same list: it runs the script directly,
 not through `make`.
 
+The quality gate needs every factor the CLI can score. A repo that cannot earn
+one on purpose names its id the same way, for example
+`ACCEPTED_FACTORS = repository-verified` for an extension whose repository is
+on a host the registry does not verify (the `accepted-factors` input in CI).
+Only the points of the named factors are excused; any other missing factor
+still blocks.
+
 The same checks run in CI by calling the reusable workflows:
 
 ```yaml

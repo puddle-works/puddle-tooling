@@ -14,7 +14,9 @@
 # Set PUDDLE_TOOLING_DIR to a local puddle-tooling checkout to use it instead
 # of the tagged release. Set PUBLISH_TESTS to what publish runs before pushing
 # (default: make test). Set ACCEPTED_WARNINGS to the ruleIds of dry-run warnings
-# the repo accepts on purpose, separated by spaces (default: none).
+# the repo accepts on purpose, separated by spaces (default: none). Set
+# ACCEPTED_FACTORS to the ids of quality factors the repo accepts as unearned,
+# such as repository-verified, separated by spaces (default: none).
 
 TOOLING_REF ?= ab7656544f26b568e00b2e505c1f009d569596bd
 TOOLING_COMMIT ?= ab7656544f26b568e00b2e505c1f009d569596bd
@@ -56,4 +58,5 @@ guardrails-check: puddle-tooling ## Check every workflow declares maxReruns and 
 publish: puddle-tooling ## Publish the extension (VISIBILITY=public|private, DRY_RUN=1 to stop early)
 	env DENO="$(DENO)" VISIBILITY="$(VISIBILITY)" DRY_RUN="$(DRY_RUN)" \
 	  PUBLISH_TESTS="$(PUBLISH_TESTS)" ACCEPTED_WARNINGS="$(ACCEPTED_WARNINGS)" \
+	  ACCEPTED_FACTORS="$(ACCEPTED_FACTORS)" \
 	  sh $(tooling_src)/scripts/publish.sh
